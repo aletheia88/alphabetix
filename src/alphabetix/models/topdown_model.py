@@ -16,7 +16,8 @@ class TopDownModel(Module):
         *,
         key: jax.Array,
     ):
-        self.topdown_token_size = sequence_size
+        # final coordinate is the empty token used during prestim and delays.
+        self.topdown_token_size = sequence_size + 1
         self.num_neurons = num_neurons
         self.layer = eqx.nn.Linear(
             self.topdown_token_size,

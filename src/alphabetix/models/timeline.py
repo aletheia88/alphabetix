@@ -16,9 +16,9 @@ class Timeline:
     """Encode prestim, cues, delays, and zero-based queries.
 
     Sensory tokens have vocabulary_size + 1 coordinates, including the final
-    empty-information coordinate. Top-down tokens have sequence_size coordinates
-    for zero-based cue addresses. Delays retain the preceding cue address;
-    prestim uses a zero temporal vector.
+    empty-information coordinate. Top-down tokens have sequence_size + 1
+    coordinates: zero-based cue addresses followed by an empty coordinate.
+    Prestim and delays use the empty token for both input models.
     """
 
     prestim_time: int
@@ -70,8 +70,9 @@ class Timeline:
 
         self.vocabulary_size = len(self.vocabulary)
         self.sequence_size = len(self.sequence)
+        # both sensory and topdown tokens include an "empty" token
         self.sensory_token_size = self.vocabulary_size + 1
-        self.topdown_token_size = self.sequence_size
+        self.topdown_token_size = self.sequence_size + 1
 
         if not self.vocabulary:
             raise ValueError("`vocabulary` must be non-empty.")
@@ -132,8 +133,7 @@ class Timeline:
 
         for label in self.segment_labels:
             if label == "prestim":
-                zeros = jnp.zeros((self.topdown_token_size,), dtype=jnp.float32)
-                temporal_rows.append(zeros)
+                temporal_rows.append(eye_temporal[-1])
                 category_rows.append(eye_category[-1])
 
             elif label.isalpha() and len(label) == 1:
@@ -142,11 +142,7 @@ class Timeline:
                 cue_position += 1
 
             elif label == "delay":
-                temporal_rows.append(
-                    eye_temporal[cue_position - 1]
-                    if cue_position
-                    else jnp.zeros((self.topdown_token_size,), dtype=jnp.float32)
-                )
+                temporal_rows.append(eye_temporal[-1])
                 category_rows.append(eye_category[-1])
 
             elif label == "query":
