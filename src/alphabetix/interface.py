@@ -212,19 +212,10 @@ def build(
     return model, network, initial_neurons, probes
 
 
-def parameter_paths(model):
-    """List array parameters declared trainable by the package Modules."""
-    return sorted(
-        _path_name(path)
-        for path, value in jax.tree_util.tree_flatten_with_path(model.partition()[0])[0]
-        if eqx.is_array(value)
-    )
-
-
 def partition_model(model, trainable_paths=None):
-    """Partition a model; optionally train only selected declared parameter paths."""
+    """Partition a model to optionally train only selected declared parameter paths."""
     paths, treedef = jax.tree_util.tree_flatten_with_path(model)
-    declared = set(parameter_paths(model))
+    declared = set(_parameter_paths(model))
     trainable = None if trainable_paths is None else set(trainable_paths)
     unknown = set() if trainable is None else trainable - declared
     if unknown:
@@ -239,17 +230,12 @@ def partition_model(model, trainable_paths=None):
     return eqx.partition(model, mask)
 
 
-def _vector(value, size, counts=None):
-    """Expand scalar or population settings, or preserve a per-neuron vector."""
-    value = jnp.asarray(value, dtype=jnp.float32)
-    if value.ndim == 0:
-        return jnp.broadcast_to(value, (size,))
-    if value.shape == (size,):
-        return value
-    if counts is not None and value.shape == (len(counts),):
-        return jnp.repeat(value, jnp.asarray(counts))
-    raise ValueError(
-        "Expected a scalar, one value per population, or one value per neuron."
+def _parameter_paths(model):
+    """List array parameters declared trainable by the package Modules."""
+    return sorted(
+        _path_name(path)
+        for path, value in jax.tree_util.tree_flatten_with_path(model.partition()[0])[0]
+        if eqx.is_array(value)
     )
 
 
