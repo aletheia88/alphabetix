@@ -4,46 +4,7 @@ import jax.numpy as jnp
 from ..module import Module
 
 
-def nmda_step(
-    rise,
-    gate,
-    release,
-    dt,
-    tau_rise,
-    tau_decay,
-    alpha,
-):
-    """Update the NMDA rise variable x and channel gate s by one timestep.
-
-    Args:
-        rise: Current rise variable x, before incoming release.
-        gate: Current NMDA channel gate s.
-        release: Dimensionless release amount arriving at the step's start,
-            optionally scaled by short-term plasticity. Added directly to x
-            without a factor of dt.
-        dt: Timestep duration in ms.
-        tau_rise: Decay time constant of x in ms.
-        tau_decay: Decay time constant of s in ms.
-        alpha: Channel opening rate coefficient in inverse ms.
-
-    Returns:
-        Tuple (rise_next, gate_next) at the end of the timestep.
-    """
-    rise_start = rise + release
-    drive = alpha * rise_start * jnp.exp(-0.5 * dt / tau_rise)
-    next_rise = rise_start * jnp.exp(-dt / tau_rise)
-
-    rate = 1 / tau_decay + drive
-    next_gate = gate * jnp.exp(-dt * rate) + drive / rate * (-jnp.expm1(-dt * rate))
-
-    return next_rise, next_gate
-
-
 class NetworkModel(Module):
-    # background is fixed during task training.
-    sigma_bg_current: jax.Array = Module.static()
-    mu_bg_current: jax.Array = Module.static()
-
     # nS; rows postsynaptic, columns presynaptic.
     connectivity: jax.Array = Module.param()
     u_total: jax.Array = Module.param()
@@ -51,6 +12,8 @@ class NetworkModel(Module):
     tau_d: jax.Array | None = Module.param()
     facilitation_increment: jnp.float32 = Module.param()
 
+    sigma_bg_current: jax.Array = Module.static(default=0.0)
+    mu_bg_current: jax.Array = Module.static(default=0.0)
     tau_bg: jnp.float32 = Module.static(default=10.5)
 
     exc_reversal_potential: jnp.float32 = Module.static(default=0.0)
@@ -146,7 +109,7 @@ class NetworkModel(Module):
             if self.stp_enabled:
                 stp_increment = fired_exc * neurons.utilization * neurons.resource
 
-            next_rise, next_gate = nmda_step(
+            next_rise, next_gate = self._nmda_step(
                 nmda_rise,
                 nmda_gate,
                 jnp.stack([stp_increment, fired_exc]),
