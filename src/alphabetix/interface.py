@@ -31,9 +31,6 @@ class Settings:
     initial_resource: float
     initial_g_sra_ns: float
 
-    background_mean_pa: float | tuple[float, ...]
-    background_sigma_pa: float | tuple[float, ...]
-
     synapse_tau_ms: tuple[tuple[float, ...], ...]
     tau_f_ms: float
     tau_d_ms: float
@@ -153,8 +150,6 @@ def build(
         nmda_gate=jnp.zeros((2, num_neurons)) if settings.nmda_enabled else None,
     )
     network_model = NetworkModel(
-        mu_bg_current=_vector(settings.background_mean_pa, num_neurons, counts),
-        sigma_bg_current=_vector(settings.background_sigma_pa, num_neurons, counts),
         connectivity=jnp.asarray(connectivity, dtype=jnp.float32),
         u_total=jnp.asarray(settings.u_total),
         tau_f=jnp.asarray(settings.tau_f_ms, dtype=jnp.float32),
