@@ -104,7 +104,7 @@ class NetworkModel(Module):
             self.synapse_decay(dt, network.synapse_taus) * network.synapse_activations
             + increment
         )
-        return self._update_activations_and_currents(
+        return self._update_states(
             neurons,
             network,
             input_currents,
@@ -114,7 +114,7 @@ class NetworkModel(Module):
             jnp.sum(activations * inh, axis=1),
         )
 
-    def _update_activations_and_currents(
+    def _update_states(
         self,
         neurons,
         network,
@@ -200,3 +200,37 @@ class NetworkModel(Module):
             nmda_current=nmda_current,
             inhibitory_current=inh_current,
         )
+
+    def _nmda_step(
+        rise,
+        gate,
+        release,
+        dt,
+        tau_rise,
+        tau_decay,
+        alpha,
+    ):
+        """Update the NMDA rise variable x and channel gate s by one timestep.
+
+        Args:
+            rise: Current rise variable x, before incoming release.
+            gate: Current NMDA channel gate s.
+            release: Dimensionless release amount arriving at the step's start,
+                optionally scaled by short-term plasticity. Added directly to x
+                without a factor of dt.
+            dt: Timestep duration in ms.
+            tau_rise: Decay time constant of x in ms.
+            tau_decay: Decay time constant of s in ms.
+            alpha: Channel opening rate coefficient in inverse ms.
+
+        Returns:
+            Tuple (rise_next, gate_next) at the end of the timestep.
+        """
+        rise_start = rise + release
+        drive = alpha * rise_start * jnp.exp(-0.5 * dt / tau_rise)
+        next_rise = rise_start * jnp.exp(-dt / tau_rise)
+
+        rate = 1 / tau_decay + drive
+        next_gate = gate * jnp.exp(-dt * rate) + drive / rate * (-jnp.expm1(-dt * rate))
+
+        return next_rise, next_gate

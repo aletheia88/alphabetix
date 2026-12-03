@@ -41,7 +41,7 @@ class CompactNetworkModel(NetworkModel):
             * network.synapse_activations
             + increment
         )
-        return self._update_activations_and_currents(
+        return self._update_states(
             neurons,
             network,
             input_currents,
